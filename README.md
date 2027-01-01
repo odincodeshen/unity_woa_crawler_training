@@ -12,12 +12,37 @@ Train a four-legged robot from random weights with PyTorch on an Arm CPU. Unity 
 
 Open this folder in Unity Hub. After import, choose **Tools > Crawler > Open Crawler**, then **Tools > Crawler > Build ARM64** with Play Mode off. Leave the Player closed. Launching it directly opens the pretrained demo.
 
-Open PowerShell in the repository root. Use `'large'` in place of `'small'` to try the larger network. Keep the same shell for all commands.
+Open PowerShell in the folder containing `train.py`. Keep this window open. If you already set up `.venv` in this project, skip to [Train a policy](#train-a-policy).
+
+### First-time Python setup
+
+Run this line on its own. At the prompt, paste the full path to your Python 3.13 Arm64 `python.exe` using **Copy as path** in File Explorer. This also works when the `python` command opens the Microsoft Store.
 
 ```powershell
-python -m venv .venv
+$python = (Read-Host 'Python 3.13 Arm64 executable').Trim().Trim('"')
+```
+
+Check for `3.13.x win-arm64` before continuing.
+
+```powershell
+& $python -c "import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform())"
+```
+
+Create the virtual environment and install the pinned packages.
+
+```powershell
+& $python -m venv .venv
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the virtual environment.' }
 $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install --only-binary=:all: --require-hashes -r .\requirements-arm64.txt
+```
+
+### Train a policy
+
+After installation succeeds, choose `'small'` or `'large'` for `$model` and run the following commands.
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
 $player = ".\Build-Crawler-ARM64\CrawlerTutorial.exe"
 $model = 'small'
 $run = "$model-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
@@ -28,15 +53,18 @@ During training Unity runs without a graphics window. Look for `Unity connected:
 
 ## Replay and evaluate
 
+Run the replay first. The window closes automatically. Each evaluation uses a new folder so you can repeat the test without overwriting earlier results.
+
 ```powershell
 $folder = ".\runs\$run"
 $before = "$folder\initial.pt"
 $after = "$folder\policy-150.pt"
 & $py -B .\train.py --player $player --model $model --compare $before --eval $after --watch
-& $py -B .\train.py --player $player --model $model --compare $before --eval $after --run "test-$run"
+$test = "test-$run-$([guid]::NewGuid().ToString('N'))"
+& $py -B .\train.py --player $player --model $model --compare $before --eval $after --run $test
 ```
 
-Compare the final distances in the two replays. The window closes automatically. The second command tests your checkpoints on 50 goals. A trial succeeds when the robot finishes within two Unity units of the goal after 64 decisions.
+Compare the final distances in the two replays. The second Python command tests your checkpoints on 50 goals. A trial succeeds when the robot finishes within two Unity units of the goal after 64 decisions.
 
 To evaluate the **supplied** small and large checkpoints independently of your training run, run `& $py -B .\compare.py --player $player`. The report combines fresh evaluation results with the original training times.
 
